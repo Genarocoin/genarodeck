@@ -7,6 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="GenaroDeck">
   <title>GenaroDeck</title>
+  <link rel="icon" type="image/png" href="genarodeck.png">
+  <link rel="apple-touch-icon" href="genarodeck.png">
   <style>
     :root {
       --cols: 5;
@@ -420,6 +422,16 @@
       .deck-header { padding-bottom: 4px; font-size: 11px; }
       .deck-logo { width: 16px; height: 16px; font-size: 9px; }
     }
+
+    .deck-logo-img {
+  width: clamp(24px, 4.2vmin, 36px);
+  height: clamp(24px, 4.2vmin, 36px);
+  border-radius: 8px;
+  object-fit: contain;
+  background: #fff;
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.35);
+  flex-shrink: 0;
+}
   </style>
 </head>
 <body>
@@ -440,9 +452,9 @@
 
     <div class="deck-body" id="deckBody">
       <div class="deck-header">
-        <span class="deck-logo">▶</span>
-        <span>GENARODECK</span>
-      </div>
+  <img src="genarodeck.png" class="deck-logo-img" alt="GenaroDeck">
+  <span>GENARODECK</span>
+</div>
       <div class="deck-grid" id="deckGrid"></div>
       <div class="grid-controls">
         <button class="ctrl-btn" id="btnAddCol">+ Columna</button>
