@@ -14,3 +14,26 @@ Stream Deck personal controlado desde el móvil.
 ```bash
 pip install websockets pynput
 python server/genarodeck_server.py
+
+### `.gitignore`
+node_modules/
+android/
+.idea/
+*.iml
+.DS_Store
+pycache/
+*.pyc
+
+
+---
+
+## ✅ Checklist antes de lanzar el workflow
+
+1. Repo creado en GitHub (`genarodeck`).
+2. **Settings → Actions → General → Workflow permissions → Read and write permissions → Save**.
+3. Los 5 archivos existen con las rutas exactas (ojo con mayúsculas y la barra `/` en el nombre al crear).
+4. `www/index.html` pegado completo (sin cortar el `</html>` final).
+5. Ir a **Actions → Build GenaroDeck APK → Run workflow**.
+6. Esperar ~4–5 min → **Releases** → descargar `app-debug.apk`.
+
+Si algún archivo queda mal nombrado (por ejemplo `index.html` en la raíz en vez de `www/`), el workflow fallará en `cap sync`. Avísame con el error y lo corregimos.
