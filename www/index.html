@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#18181b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="GenaroDeck">
+  <title>GenaroDeck</title>
+  <style>
+    :root { --cols:5; --rows:3; }
+    * { box-sizing:border-box; margin:0; padding:0; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+    body {
+      background: radial-gradient(circle at 50% 35%, #ffffff 0%, #e4e6ee 70%, #d4d7e3 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center;
+      overflow-x:hidden; padding:12px; color:#fff;
+    }
+    .top-bar {
+      position:fixed; top:10px; left:50%; transform:translateX(-50%);
+      width:min(96vw,680px); display:flex; justify-content:space-between; align-items:center;
+      z-index:50; gap:8px; pointer-events:none;
+    }
+    .top-bar > * { pointer-events:auto; }
+    .pill-btn {
+      background:rgba(25,25,30,0.85); backdrop-filter:blur(10px); color:#fff;
+      border:1px solid rgba(255,255,255,0.14); padding:7px 13px; border-radius:999px;
+      font-size:12.5px; font-weight:600; display:flex; align-items:center; gap:6px; cursor:pointer;
+      box-shadow:0 4px 14px rgba(0,0,0,0.18); transition:transform 0.12s, background 0.2s;
+    }
+    .pill-btn:active { transform:scale(0.95); }
+    .pill-btn.active { background:#2563eb; border-color:#60a5fa; }
+    .status-dot { width:8px; height:8px; border-radius:50%; background:#ef4444; box-shadow:0 0 6px #ef4444; }
+    .status-dot.connected { background:#10b981; box-shadow:0 0 8px #10b981; }
+    .status-dot.demo { background:#f59e0b; box-shadow:0 0 8px #f59e0b; }
+
+    .studio-scene { position:relative; display:flex; align-items:center; justify-content:center; width:100%; max-width:820px; padding:42px 0 24px; }
+    .back-deck { position:absolute; width:min(82vw,500px); height:220px; border-radius:20px;
+      box-shadow:0 18px 35px rgba(0,0,0,0.22), inset 0 2px 3px rgba(255,255,255,0.6);
+      border:3px solid #141418; pointer-events:none; }
+    .back-deck.left-1 { transform:translateX(-26%) rotate(-14deg) scale(0.84); background:linear-gradient(135deg,#f7e7d4 0%,#f2d5c4 55%,#8da7d8 100%); z-index:1; }
+    .back-deck.left-2 { transform:translateX(-14%) rotate(-7deg) scale(0.9); background:linear-gradient(140deg,#8ad8d8 0%,#f3b3b8 45%,#5d7ca8 100%); z-index:2; }
+    .back-deck.right-1{ transform:translateX(14%) rotate(7deg) scale(0.9); background:linear-gradient(140deg,#1e3a8a 0%,#1d4ed8 55%,#0f172a 100%); z-index:2; }
+    .back-deck.right-2{ transform:translateX(26%) rotate(14deg) scale(0.84); background:linear-gradient(140deg,#f5d0fe 0%,#e9d5ff 55%,#c4b5fd 100%); z-index:1; }
+    @media (max-width:640px){ .back-deck{ display:none; } }
+
+    .deck-body {
+      position:relative; z-index:10;
+      background:linear-gradient(180deg,#2a2a30 0%,#1c1c20 18%,#17171a 100%);
+      border-radius:22px; padding:14px 18px 20px; width:min(95vw,650px);
+      border:1.5px solid #3a3a44;
+      box-shadow: 0 8px 0 #0b0b0d, 0 16px 0 #060608, 0 26px 45px rgba(0,0,0,0.42),
+        inset 0 2px 2px rgba(255,255,255,0.16), inset 0 -4px 8px rgba(0,0,0,0.7);
+    }
+    .deck-header {
+      display:flex; align-items:center; justify-content:center; gap:8px; padding:2px 0 12px;
+      letter-spacing:1.2px; font-weight:800; font-size:clamp(13px,2.2vw,16px); color:#f3f4f6;
+      text-shadow:0 1px 2px rgba(0,0,0,0.8);
+    }
+    .deck-logo {
+      width:22px; height:22px; display:inline-flex; align-items:center; justify-content:center;
+      background:#fff; color:#17171a; border-radius:50%; font-weight:900; font-size:12px;
+      box-shadow:0 0 10px rgba(255,255,255,0.35);
+    }
+    .deck-grid {
+      display:grid; grid-template-columns:repeat(var(--cols), minmax(0,1fr));
+      gap:clamp(7px,1.4vw,12px); background:#101013; padding:clamp(8px,1.5vw,12px);
+      border-radius:14px; box-shadow: inset 0 3px 8px rgba(0,0,0,0.9), 0 1px 0 rgba(255,255,255,0.08);
+    }
+    .deck-key {
+      position:relative; aspect-ratio:1/0.92; border-radius:12px; background:#27272d;
+      border:2px solid #383842;
+      box-shadow: 0 4px 0 #0b0b0e, 0 6px 10px rgba(0,0,0,0.65), inset 0 1px 1px rgba(255,255,255,0.22);
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      cursor:pointer; transition:transform 0.07s ease, box-shadow 0.07s ease;
+      padding:4px; overflow:hidden; touch-action:manipulation;
+    }
+    .deck-key::before {
+      content:""; position:absolute; inset:3px; border-radius:8px;
+      background:var(--key-bg, linear-gradient(145deg,#38bdf8,#0284c7)); opacity:0.95; z-index:0;
+      box-shadow: inset 0 2px 5px rgba(255,255,255,0.25), inset 0 -2px 5px rgba(0,0,0,0.25);
+    }
+    .deck-key.pressed, .deck-key:active {
+      transform:translateY(3px);
+      box-shadow: 0 1px 0 #0b0b0e, 0 2px 4px rgba(0,0,0,0.6), inset 0 1px 3px rgba(0,0,0,0.5);
+    }
+    .deck-key .key-content {
+      position:relative; z-index:1; display:flex; flex-direction:column; align-items:center;
+      justify-content:center; width:100%; height:100%; color:#fff; text-align:center; gap:3px; padding:4px;
+    }
+    .deck-key svg { width:clamp(22px,3.8vw,34px); height:clamp(22px,3.8vw,34px);
+      filter:drop-shadow(0 2px 2px rgba(0,0,0,0.35)); flex-shrink:0; }
+    .key-label {
+      font-size:clamp(8.5px,1.15vw,11px); font-weight:700; line-height:1.05;
+      text-shadow:0 1px 2px rgba(0,0,0,0.65); max-width:100%; overflow:hidden;
+      text-overflow:ellipsis; white-space:nowrap;
+    }
+    body.edit-mode .deck-key { animation:wiggle 0.45s infinite alternate ease-in-out; }
+    body.edit-mode .deck-key:nth-child(even) { animation-direction:alternate-reverse; }
+    @keyframes wiggle { 0%{ transform:rotate(-1deg); } 100%{ transform:rotate(1deg); } }
+    .edit-badge {
+      position:absolute; top:3px; right:4px; z-index:2; background:rgba(0,0,0,0.6);
+      color:#fff; font-size:9px; padding:1px 4px; border-radius:4px;
+    }
+    .grid-controls { display:none; justify-content:center; align-items:center; gap:10px; margin-top:12px; flex-wrap:wrap; }
+    body.edit-mode .grid-controls { display:flex; }
+    .ctrl-btn {
+      background:#27272e; color:#e4e4e7; border:1px solid #444452; padding:6px 12px;
+      border-radius:8px; font-size:12px; font-weight:600; cursor:pointer;
+    }
+    .ctrl-btn:active { background:#3f3f4b; }
+
+    .modal-overlay {
+      position:fixed; inset:0; background:rgba(0,0,0,0.68); backdrop-filter:blur(4px);
+      display:none; align-items:center; justify-content:center; z-index:100; padding:16px;
+    }
+    .modal-overlay.open { display:flex; }
+    .modal {
+      background:#1c1c22; border:1px solid #383844; border-radius:18px;
+      width:min(94vw,440px); max-height:90vh; overflow-y:auto; padding:20px;
+      box-shadow:0 20px 50px rgba(0,0,0,0.6); color:#f4f4f5;
+    }
+    .modal h3 { font-size:16px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; }
+    .field { margin-bottom:12px; }
+    .field label { display:block; font-size:12px; color:#a1a1aa; margin-bottom:5px; font-weight:600; }
+    .field input, .field select {
+      width:100%; padding:9px 11px; border-radius:9px; border:1px solid #3f3f4b;
+      background:#121216; color:#fff; font-size:13.5px; outline:none;
+    }
+    .field input:focus, .field select:focus { border-color:#38bdf8; }
+    .mode-tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:14px; }
+    .mode-tab {
+      padding:8px 4px; text-align:center; background:#27272f; border:1px solid #3d3d49;
+      border-radius:9px; font-size:11.5px; font-weight:700; cursor:pointer; color:#a1a1aa;
+    }
+    .mode-tab.active { background:#0284c7; border-color:#38bdf8; color:#fff; }
+    .color-palette { display:grid; grid-template-columns:repeat(6,1fr); gap:8px; }
+    .color-swatch { height:30px; border-radius:7px; cursor:pointer; border:2px solid transparent; }
+    .color-swatch.selected { border-color:#fff; transform:scale(1.08); }
+    .modal-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+    .btn-primary { background:#2563eb; color:#fff; border:none; padding:9px 16px; border-radius:9px; font-weight:700; cursor:pointer; font-size:13px; }
+    .btn-secondary { background:#2e2e38; color:#d4d4d8; border:1px solid #444452; padding:9px 14px; border-radius:9px; font-weight:600; cursor:pointer; font-size:13px; }
+    .btn-danger { background:#dc2626; color:#fff; border:none; padding:9px 14px; border-radius:9px; font-weight:600; cursor:pointer; font-size:13px; margin-right:auto; }
+    .toast {
+      position:fixed; bottom:18px; left:50%; transform:translateX(-50%) translateY(80px);
+      background:rgba(20,20,25,0.95); border:1px solid rgba(255,255,255,0.16); color:#fff;
+      padding:9px 16px; border-radius:999px; font-size:12.5px; font-weight:600;
+      box-shadow:0 10px 25px rgba(0,0,0,0.4); transition:transform 0.25s ease; z-index:200; pointer-events:none;
+    }
+    .toast.show { transform:translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <button class="pill-btn" id="btnConnection">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusText">Configurar PC</span>
+    </button>
+    <button class="pill-btn" id="btnEditMode">✎ Editar</button>
+  </div>
+
+  <div class="studio-scene">
+    <div class="back-deck left-1"></div>
+    <div class="back-deck left-2"></div>
+    <div class="back-deck right-1"></div>
+    <div class="back-deck right-2"></div>
+
+    <div class="deck-body" id="deckBody">
+      <div class="deck-header">
+        <span class="deck-logo">▶</span>
+        <span>GENARODECK</span>
+      </div>
+      <div class="deck-grid" id="deckGrid"></div>
+      <div class="grid-controls">
+        <button class="ctrl-btn" id="btnAddCol">+ Columna</button>
+        <button class="ctrl-btn" id="btnRemoveCol">− Columna</button>
+        <button class="ctrl-btn" id="btnAddRow">+ Fila</button>
+        <button class="ctrl-btn" id="btnRemoveRow">− Fila</button>
+        <button class="ctrl-btn" id="btnResetDefault">Restaurar 15</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="connectionModal">
+    <div class="modal">
+      <h3><span>Conexión a PC</span>
+        <button class="btn-secondary" style="padding:4px 9px" onclick="closeModal('connectionModal')">✕</button>
+      </h3>
+      <div class="mode-tabs">
+        <div class="mode-tab active" data-mode="wifi">WiFi (LAN)</div>
+        <div class="mode-tab" data-mode="usb">USB (ADB)</div>
+        <div class="mode-tab" data-mode="direct">Enlace Directo</div>
+      </div>
+      <div class="field" id="fieldHost">
+        <label id="hostLabel">IP del PC en la red WiFi</label>
+        <input type="text" id="inputHost" placeholder="192.168.1.100" value="192.168.1.100">
+      </div>
+      <div class="field">
+        <label>Puerto WebSocket</label>
+        <input type="number" id="inputPort" value="8765">
+      </div>
+      <div class="field" id="directInfo" style="display:none; font-size:12px; color:#93c5fd; background:#172554; padding:10px; border-radius:8px;">
+        <strong>Modo Enlace Directo:</strong> usa hotspot directo o parámetro <code>?host=IP&amp;port=8765</code>.
+      </div>
+      <div style="font-size:11.5px; color:#a1a1aa; margin-top:8px; line-height:1.4;">
+        • <strong>WiFi:</strong> IP local de tu PC.<br>
+        • <strong>USB:</strong> ejecuta <code>adb reverse tcp:8765 tcp:8765</code> y usa 127.0.0.1.<br>
+        • <strong>Enlace Directo:</strong> hotspot directo o URL con parámetros.
+      </div>
+      <div class="modal-actions">
+        <button class="btn-secondary" id="btnDemoMode">Modo Prueba</button>
+        <button class="btn-primary" id="btnSaveConnection">Conectar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="buttonModal">
+    <div class="modal">
+      <h3><span>Configurar Botón</span>
+        <button class="btn-secondary" style="padding:4px 9px" onclick="closeModal('buttonModal')">✕</button>
+      </h3>
+      <div class="field">
+        <label>Etiqueta</label>
+        <input type="text" id="editLabel" placeholder="Ej: I'm Live!">
+      </div>
+      <div class="field">
+        <label>Icono</label>
+        <select id="editIcon">
+          <option value="chat">Chat / I'm Live</option>
+          <option value="gamepad">Gamepad</option>
+          <option value="mic">Micrófono</option>
+          <option value="wave">Ondas de Audio</option>
+          <option value="speaker">Altavoz</option>
+          <option value="twitch">Burbuja Chat</option>
+          <option value="dots">Mensaje</option>
+          <option value="power">Encendido</option>
+          <option value="switch">Interruptor</option>
+          <option value="alien">Headset</option>
+          <option value="temp">Temperatura</option>
+          <option value="sun">Brillo</option>
+          <option value="music">Música</option>
+          <option value="waveform">Waveform</option>
+          <option value="pulse">Pulso</option>
+          <option value="obs">OBS Studio</option>
+          <option value="folder">Abrir App / URL</option>
+          <option value="keyboard">Tecla / Atajo</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Color del Botón</label>
+        <div class="color-palette" id="colorPalette"></div>
+      </div>
+      <div class="field">
+        <label>Tipo de Acción</label>
+        <select id="editActionType">
+          <option value="hotkey">Atajo de Teclado</option>
+          <option value="media">Tecla Multimedia</option>
+          <option value="app">Abrir Programa / URL</option>
+          <option value="cmd">Comando del Sistema</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Valor de la Acción</label>
+        <input type="text" id="editActionValue" placeholder="Ej: ctrl+shift+m">
+      </div>
+      <div class="modal-actions">
+        <button class="btn-danger" id="btnDeleteKey">Limpiar</button>
+        <button class="btn-secondary" onclick="closeModal('buttonModal')">Cancelar</button>
+        <button class="btn-primary" id="btnSaveKey">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Acción enviada</div>
+
+  <script>
+    const SVG_ICONS = {
+      chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="13" y2="13"/></svg>',
+      gamepad: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="4"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="15.5" cy="11" r="1" fill="currentColor"/><circle cx="17.5" cy="13" r="1" fill="currentColor"/></svg>',
+      mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/></svg>',
+      wave: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="4" y1="10" x2="4" y2="14"/><line x1="8" y1="7" x2="8" y2="17"/><line x1="12" y1="4" x2="12" y2="20"/><line x1="16" y1="8" x2="16" y2="16"/><line x1="20" y1="10" x2="20" y2="14"/></svg>',
+      speaker: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>',
+      twitch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 20l3-3h5l2-2V4"/><line x1="9" y1="8" x2="9" y2="12"/><line x1="14" y1="8" x2="14" y2="12"/></svg>',
+      dots: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3C6.5 3 2 6.6 2 11c0 2.1 1 4 2.6 5.4L3.5 20l4-1.6c1.4.4 2.9.6 4.5.6 5.5 0 10-3.6 10-8s-4.5-8-10-8zm-3 9a1.2 1.2 0 1 1 0-2.4 1.2 1.2 0 0 1 0 2.4zm3 0a1.2 1.2 0 1 1 0-2.4 1.2 1.2 0 0 1 0 2.4zm3 0a1.2 1.2 0 1 1 0-2.4 1.2 1.2 0 0 1 0 2.4z"/></svg>',
+      power: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>',
+      switch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="10" rx="5"/><circle cx="8" cy="12" r="2.5" fill="currentColor"/></svg>',
+      alien: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 16 0v4a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-4z"/><circle cx="9" cy="12" r="1.5" fill="currentColor"/><circle cx="15" cy="12" r="1.5" fill="currentColor"/><line x1="12" y1="15" x2="12" y2="18"/></svg>',
+      temp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>',
+      sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="6.34" y2="6.34"/><line x1="17.66" y1="17.66" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/></svg>',
+      music: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
+      waveform: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2 12 6 12 9 4 13 20 16 9 19 15 22 12"/></svg>',
+      pulse: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2 12 7 12 10 5 14 19 17 12 22 12"/></svg>',
+      obs: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>',
+      folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
+      keyboard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="6" y1="9" x2="6" y2="9"/><line x1="10" y1="9" x2="10" y2="9"/><line x1="14" y1="9" x2="14" y2="9"/><line x1="18" y1="9" x2="18" y2="9"/><line x1="8" y1="15" x2="16" y2="15"/></svg>'
+    };
+
+    const COLOR_THEMES = [
+      { id:'cyan', bg:'linear-gradient(145deg,#38bdf8,#0284c7)' },
+      { id:'red', bg:'linear-gradient(145deg,#fb7185,#e11d48)' },
+      { id:'blue', bg:'linear-gradient(145deg,#3b82f6,#1d4ed8)' },
+      { id:'purple', bg:'linear-gradient(145deg,#2e1065,#1e1b4b)' },
+      { id:'mint', bg:'linear-gradient(145deg,#34d399,#059669)' },
+      { id:'yellow', bg:'linear-gradient(145deg,#facc15,#ca8a04)' },
+      { id:'lime', bg:'linear-gradient(145deg,#a3e635,#4d7c0f)' },
+      { id:'amber', bg:'linear-gradient(145deg,#fbbf24,#d97706)' },
+      { id:'sky', bg:'linear-gradient(145deg,#2563eb,#1e3a8a)' },
+      { id:'dark', bg:'linear-gradient(145deg,#18181b,#09090b)' },
+      { id:'green', bg:'linear-gradient(145deg,#22c55e,#15803d)' },
+      { id:'magenta', bg:'linear-gradient(145deg,#e879f9,#a21caf)' },
+      { id:'orange', bg:'linear-gradient(145deg,#fb923c,#c2410c)' },
+      { id:'teal', bg:'linear-gradient(145deg,#0d9488,#115e59)' }
+    ];
+
+    const DEFAULT_KEYS = [
+      { label:"I'm Live!", icon:'chat', color:'cyan', actionType:'hotkey', actionValue:'ctrl+shift+l' },
+      { label:'', icon:'gamepad', color:'red', actionType:'app', actionValue:'steam' },
+      { label:'', icon:'mic', color:'blue', actionType:'media', actionValue:'mute' },
+      { label:'', icon:'wave', color:'purple', actionType:'hotkey', actionValue:'ctrl+shift+a' },
+      { label:'', icon:'speaker', color:'mint', actionType:'media', actionValue:'volumeup' },
+      { label:'', icon:'twitch', color:'yellow', actionType:'app', actionValue:'https://twitch.tv' },
+      { label:'', icon:'dots', color:'lime', actionType:'app', actionValue:'https://discord.com' },
+      { label:'', icon:'power', color:'amber', actionType:'hotkey', actionValue:'alt+f4' },
+      { label:'', icon:'switch', color:'sky', actionType:'hotkey', actionValue:'ctrl+shift+s' },
+      { label:'', icon:'alien', color:'dark', actionType:'app', actionValue:'spotify' },
+      { label:'', icon:'temp', color:'dark', actionType:'cmd', actionValue:'notepad' },
+      { label:'', icon:'sun', color:'dark', actionType:'media', actionValue:'volumeup' },
+      { label:'', icon:'music', color:'magenta', actionType:'media', actionValue:'playpause' },
+      { label:'', icon:'waveform', color:'orange', actionType:'media', actionValue:'nexttrack' },
+      { label:'', icon:'pulse', color:'teal', actionType:'media', actionValue:'prevtrack' }
+    ];
+
+    let state = {
+      cols:5, rows:3,
+      keys:[...DEFAULT_KEYS],
+      connection:{ mode:'wifi', host:'192.168.1.100', port:8765, configured:false }
+    };
+
+    let ws = null;
+    let editMode = false;
+    let editingIndex = null;
+    let selectedColorId = 'cyan';
+    let demoMode = false;
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem('genarodeck_state_v1');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          state = { ...state, ...parsed };
+        }
+      } catch (e) { console.warn(e); }
+
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('host')) {
+        state.connection.host = params.get('host');
+        if (params.get('port')) state.connection.port = Number(params.get('port'));
+        if (params.get('mode')) state.connection.mode = params.get('mode');
+        state.connection.configured = true;
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem('genarodeck_state_v1', JSON.stringify(state));
+    }
+
+    const deckGrid = document.getElementById('deckGrid');
+
+    function renderDeck() {
+      document.documentElement.style.setProperty('--cols', state.cols);
+      document.documentElement.style.setProperty('--rows', state.rows);
+      const totalSlots = state.cols * state.rows;
+      while (state.keys.length < totalSlots) {
+        state.keys.push({ label:'', icon:'keyboard', color:'dark', actionType:'hotkey', actionValue:'' });
+      }
+      deckGrid.innerHTML = '';
+      for (let i = 0; i < totalSlots; i++) {
+        const k = state.keys[i] || { label:'', icon:'keyboard', color:'dark', actionType:'hotkey', actionValue:'' };
+        const theme = COLOR_THEMES.find(c => c.id === k.color) || COLOR_THEMES[0];
+        const btn = document.createElement('div');
+        btn.className = 'deck-key';
+        btn.style.setProperty('--key-bg', theme.bg);
+        btn.dataset.index = i;
+        btn.innerHTML = `
+          <div class="key-content">
+            ${SVG_ICONS[k.icon] || SVG_ICONS.keyboard}
+            ${k.label ? `<span class="key-label">${escapeHtml(k.label)}</span>` : ''}
+          </div>
+          ${editMode ? `<span class="edit-badge">#${i + 1}</span>` : ''}
+        `;
+        btn.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          if (editMode) openButtonEditor(i);
+          else triggerKey(i, btn);
+        });
+        deckGrid.appendChild(btn);
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[s]));
+    }
+
+    function triggerKey(index, btn) {
+      const k = state.keys[index];
+      if (!k) return;
+      btn.classList.add('pressed');
+      setTimeout(() => btn.classList.remove('pressed'), 140);
+      if (navigator.vibrate) navigator.vibrate(18);
+      const payload = { type:'action', index, actionType:k.actionType, actionValue:k.actionValue, label:k.label };
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(payload));
+        showToast('▶ ' + (k.label || k.actionValue || 'Acción #' + (index + 1)));
+      } else {
+        showToast('🔔 [PRUEBA] ' + (k.actionType || '') + ': ' + (k.actionValue || 'Botón #' + (index + 1)));
+      }
+    }
+
+    function updateConnectionUI(status, text) {
+      const dot = document.getElementById('statusDot');
+      const label = document.getElementById('statusText');
+      dot.className = 'status-dot ' + (status || '');
+      label.textContent = text;
+    }
+
+    function connectWebSocket() {
+      if (ws) { try { ws.close(); } catch(e){} ws = null; }
+      let host = state.connection.host.trim();
+      const port = state.connection.port || 8765;
+      if (state.connection.mode === 'usb') host = '127.0.0.1';
+      const url = 'ws://' + host + ':' + port;
+      updateConnectionUI('demo', 'Conectando...');
+      try {
+        ws = new WebSocket(url);
+        ws.onopen = () => {
+          demoMode = false;
+          updateConnectionUI('connected', 'PC Conectado');
+          showToast('✅ Conectado (' + state.connection.mode.toUpperCase() + ')');
+        };
+        ws.onmessage = (ev) => { try { JSON.parse(ev.data); } catch(e){} };
+        ws.onerror = () => updateConnectionUI('', 'Sin PC (Modo Prueba)');
+        ws.onclose = () => { if (!demoMode) updateConnectionUI('', 'Desconectado'); };
+      } catch (err) {
+        updateConnectionUI('', 'Sin PC (Modo Prueba)');
+      }
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    function openButtonEditor(index) {
+      editingIndex = index;
+      const k = state.keys[index] || { label:'', icon:'keyboard', color:'cyan', actionType:'hotkey', actionValue:'' };
+      document.getElementById('editLabel').value = k.label || '';
+      document.getElementById('editIcon').value = k.icon || 'keyboard';
+      document.getElementById('editActionType').value = k.actionType || 'hotkey';
+      document.getElementById('editActionValue').value = k.actionValue || '';
+      selectedColorId = k.color || 'cyan';
+      renderColorPalette();
+      openModal('buttonModal');
+    }
+
+    function renderColorPalette() {
+      const palette = document.getElementById('colorPalette');
+      palette.innerHTML = '';
+      COLOR_THEMES.forEach(c => {
+        const sw = document.createElement('div');
+        sw.className = 'color-swatch' + (c.id === selectedColorId ? ' selected' : '');
+        sw.style.background = c.bg;
+        sw.title = c.id;
+        sw.onclick = () => { selectedColorId = c.id; renderColorPalette(); };
+        palette.appendChild(sw);
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      renderDeck();
+
+      document.getElementById('btnEditMode').addEventListener('click', () => {
+        editMode = !editMode;
+        document.body.classList.toggle('edit-mode', editMode);
+        const b = document.getElementById('btnEditMode');
+        b.classList.toggle('active', editMode);
+        b.textContent = editMode ? '✓ Listo' : '✎ Editar';
+        renderDeck();
+      });
+
+      document.getElementById('btnAddCol').onclick = () => { if (state.cols < 8) { state.cols++; saveState(); renderDeck(); } };
+      document.getElementById('btnRemoveCol').onclick = () => { if (state.cols > 2) { state.cols--; saveState(); renderDeck(); } };
+      document.getElementById('btnAddRow').onclick = () => { if (state.rows < 6) { state.rows++; saveState(); renderDeck(); } };
+      document.getElementById('btnRemoveRow').onclick = () => { if (state.rows > 2) { state.rows--; saveState(); renderDeck(); } };
+      document.getElementById('btnResetDefault').onclick = () => {
+        state.cols = 5; state.rows = 3;
+        state.keys = JSON.parse(JSON.stringify(DEFAULT_KEYS));
+        saveState(); renderDeck(); showToast('Diseño de 15 botones restaurado');
+      };
+
+      document.getElementById('btnConnection').onclick = () => {
+        document.getElementById('inputHost').value = state.connection.host;
+        document.getElementById('inputPort').value = state.connection.port;
+        setConnectionTab(state.connection.mode);
+        openModal('connectionModal');
+      };
+
+      document.querySelectorAll('.mode-tab').forEach(tab => {
+        tab.onclick = () => setConnectionTab(tab.dataset.mode);
+      });
+
+      document.getElementById('btnSaveConnection').onclick = () => {
+        state.connection.host = document.getElementById('inputHost').value.trim() || '127.0.0.1';
+        state.connection.port = Number(document.getElementById('inputPort').value) || 8765;
+        state.connection.configured = true;
+        demoMode = false;
+        saveState();
+        closeModal('connectionModal');
+        connectWebSocket();
+      };
+
+      document.getElementById('btnDemoMode').onclick = () => {
+        if (ws) { try { ws.close(); } catch(e){} }
+        demoMode = true;
+        updateConnectionUI('demo', 'Modo Prueba');
+        closeModal('connectionModal');
+        showToast('Modo prueba activado');
+      };
+
+      document.getElementById('btnSaveKey').onclick = () => {
+        if (editingIndex === null) return;
+        state.keys[editingIndex] = {
+          label: document.getElementById('editLabel').value.trim(),
+          icon: document.getElementById('editIcon').value,
+          color: selectedColorId,
+          actionType: document.getElementById('editActionType').value,
+          actionValue: document.getElementById('editActionValue').value.trim()
+        };
+        saveState(); renderDeck(); closeModal('buttonModal'); showToast('Botón guardado');
+      };
+
+      document.getElementById('btnDeleteKey').onclick = () => {
+        if (editingIndex === null) return;
+        state.keys[editingIndex] = { label:'', icon:'keyboard', color:'dark', actionType:'hotkey', actionValue:'' };
+        saveState(); renderDeck(); closeModal('buttonModal'); showToast('Botón limpiado');
+      };
+
+      if (state.connection.configured) {
+        setTimeout(connectWebSocket, 500);
+      } else {
+        updateConnectionUI('', 'Configurar PC');
+      }
+    });
+
+    function setConnectionTab(mode) {
+      state.connection.mode = mode;
+      document.querySelectorAll('.mode-tab').forEach(t => t.classList.toggle('active', t.dataset.mode === mode));
+      const hostLabel = document.getElementById('hostLabel');
+      const inputHost = document.getElementById('inputHost');
+      const directInfo = document.getElementById('directInfo');
+      if (mode === 'wifi') {
+        hostLabel.textContent = 'IP del PC en la red WiFi';
+        if (inputHost.value === '127.0.0.1') inputHost.value = '192.168.1.100';
+        inputHost.disabled = false; directInfo.style.display = 'none';
+      } else if (mode === 'usb') {
+        hostLabel.textContent = 'Conexión USB (ADB Reverse)';
+        inputHost.value = '127.0.0.1';
+        inputHost.disabled = true; directInfo.style.display = 'none';
+      } else {
+        hostLabel.textContent = 'IP Directa / Hotspot';
+        inputHost.disabled = false; directInfo.style.display = 'block';
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+    }
+  </script>
+</body>
+</html>
