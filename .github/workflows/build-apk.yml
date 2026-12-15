@@ -43,6 +43,13 @@ jobs:
             sed -i 's|<application|<application android:usesCleartextTraffic="true"|' "$MANIFEST"
           fi
 
+      - name: Generar iconos y splash con el logo
+        run: |
+          npm install --no-save @capacitor/assets sharp
+          mkdir -p assets
+          node -e "const sharp=require('sharp'); Promise.all([sharp('www/genarodeck.png').resize(1024,1024,{fit:'contain',background:'#ffffff'}).toFile('assets/icon-only.png'), sharp('www/genarodeck.png').resize(2732,2732,{fit:'contain',background:'#18181b'}).toFile('assets/splash.png')]).then(()=>console.log('Assets listos'))"
+          npx @capacitor/assets generate --android --iconBackgroundColor '#ffffff' --iconBackgroundColorDark '#ffffff' --splashBackgroundColor '#18181b'
+
       - name: Sincronizar web
         run: npx cap sync android
 
